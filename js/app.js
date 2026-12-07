@@ -96,15 +96,21 @@
   let viewer = null;
   let route = { screen: 'home' };
 
+  const normHash = (h) => (h === '#' || !h ? '' : h);
+  let cur = normHash(location.hash);
   function parseHash() {
-    const m = location.hash.replace(/^#\/?/, '').split('/');
+    const m = cur.replace(/^#\/?/, '').split('/');
     if (m[0] === 'p' && m[1]) {
       if (m[2] === 'i' && m[3]) return { screen: 'item', pid: m[1], iid: m[3] };
       return { screen: 'project', pid: m[1], tab: m[2] || 'muebles' };
     }
     return { screen: 'home' };
   }
-  const go = (h) => { if (location.hash === h) render(); else location.hash = h; };
+  const go = (h) => {
+    cur = normHash(h);
+    try { if (normHash(location.hash) !== cur) location.hash = h; } catch (e) { /* sin dirección */ }
+    render();
+  };
 
   /* ---------------- componentes ---------------- */
   function dataAttrs(o) { return Object.keys(o).filter((k) => o[k] !== undefined).map((k) => ' data-' + k + '="' + esc(o[k]) + '"').join(''); }
@@ -164,6 +170,7 @@
       h += '<button class="btn big" data-act="newProject">＋ Nuevo trabajo</button>';
       h += '<button class="btn ghost" data-act="example">Agregar el ejemplo</button>';
     }
+    h += '<section class="card soft"><b>¿Qué te parece la app?</b><small>Tus comentarios nos ayudan a mejorarla.</small><div class="btns"><button class="btn small" data-act="feedback">💬 Enviar comentarios</button></div></section>';
     h += '<section class="card soft"><b>Copia de seguridad</b><small>Tus trabajos se guardan en este teléfono. Guarda una copia para no perderlos si cambias de celular.</small>' +
       '<div class="btns"><button class="btn small" data-act="exportBackup">Guardar copia</button>' +
       '<label class="btn small file">Cargar copia<input type="file" accept="application/json" id="importFile" hidden></label></div></section>';
@@ -424,6 +431,12 @@
     } else if (m.type === 'catalog') {
       body = '<h3>¿Qué mueble vas a hacer?</h3><div class="catalog">' + Object.keys(F.TYPES).map((k) => '<button class="cat" data-act="addItem" data-type="' + k + '"><span>' + F.TYPES[k].icon + '</span>' + F.TYPES[k].name + '</button>').join('') + '</div>' +
         '<button class="btn ghost" data-act="closeModal">Cancelar</button>';
+    } else if (m.type === 'text') {
+      body = '<h3>' + esc(m.title) + '</h3><textarea id="mCopy" class="ta" readonly rows="10">' + esc(m.text) + '</textarea>' +
+        '<div class="btns"><button class="btn" data-act="mCopy">Copiar texto</button>' + (m.url ? '<a class="btn ghost" href="' + esc(m.url) + '" target="_blank" rel="noopener">Abrir WhatsApp</a>' : '') + '<button class="btn ghost" data-act="closeModal">Cerrar</button></div>';
+    } else if (m.type === 'feedback') {
+      body = '<h3>Comentarios sobre la app</h3><small>Cuéntanos qué no se entiende, qué falta o qué medidas no salen como en tu taller.</small><textarea id="mFb" class="ta" rows="7" placeholder="Escribe aquí…"></textarea>' +
+        '<div class="btns"><button class="btn" data-act="mSendFb">💬 Enviar por WhatsApp</button><button class="btn ghost" data-act="closeModal">Cancelar</button></div>';
     } else if (m.type === 'confirm') {
       body = '<h3>' + esc(m.text) + '</h3><div class="btns"><button class="btn danger" data-act="mYes">Sí, eliminar</button><button class="btn ghost" data-act="closeModal">No</button></div>';
     } else if (m.type === 'piece') {
@@ -456,11 +469,11 @@
     if (route.screen === 'home') html = screenHome();
     else {
       const pr = getProject(route.pid);
-      if (!pr) { location.hash = '#'; return; }
+      if (!pr) { go('#'); return; }
       if (route.screen === 'project') html = screenProject(pr, route.tab);
       else {
         const it = pr.items.find((i) => i.id === route.iid);
-        if (!it) { location.hash = '#/p/' + pr.id + '/muebles'; return; }
+        if (!it) { go('#/p/' + pr.id + '/muebles'); return; }
         html = screenItem(pr, it);
       }
     }
@@ -520,8 +533,9 @@
 
   function shareText(text) {
     const url = 'https://wa.me/?text=' + encodeURIComponent(text);
-    const w = window.open(url, '_blank');
-    if (!w && navigator.clipboard) { navigator.clipboard.writeText(text).then(() => toast('Texto copiado: pégalo en WhatsApp')); }
+    let w = null;
+    try { w = window.open(url, '_blank'); } catch (e) { w = null; }
+    if (!w) { ui.modal = { type: 'text', title: 'Copia este texto y pégalo en WhatsApp', text, url }; render(); }
   }
 
   function cutsText(pr) {
@@ -604,7 +618,7 @@
         c.id = F.newId(); c.name = src.name + ' (copia)'; pr.items.push(c); persist(); toast('Mueble duplicado'); return render();
       }
       case 'confirmDelItem':
-        ui.modal = { type: 'confirm', text: '¿Eliminar este mueble?', onYes: () => { pr.items = pr.items.filter((i) => i.id !== d.id); persist(); location.hash = '#/p/' + pr.id + '/muebles'; } };
+        ui.modal = { type: 'confirm', text: '¿Eliminar este mueble?', onYes: () => { pr.items = pr.items.filter((i) => i.id !== d.id); persist(); go('#/p/' + pr.id + '/muebles'); } };
         return render();
       case 'choose': {
         const v = parseNum(d.v); return applySet(d.set, d.k, d.ci, d.t, v);
@@ -658,8 +672,16 @@
       case 'compare': ui.compare[d.t] = !ui.compare[d.t]; return render();
       case 'shareCuts': return shareText(cutsText(pr));
       case 'shareSummary': return shareText(summaryText(pr));
-      case 'print': return window.print();
+      case 'print': try { window.print(); } catch (e) { toast('Usa el menú del navegador para imprimir'); } return;
+      case 'mCopy': {
+        const ta = $('#mCopy'); ta.focus(); ta.select();
+        try { navigator.clipboard.writeText(ta.value).then(() => toast('Texto copiado'), () => toast('Mantén presionado el texto para copiar')); } catch (e) { toast('Mantén presionado el texto para copiar'); }
+        return;
+      }
+      case 'feedback': ui.modal = { type: 'feedback' }; return render();
+      case 'mSendFb': { const t = ($('#mFb').value || '').trim(); if (!t) { toast('Escribe tu comentario'); return; } ui.modal = null; return shareText('Comentarios sobre la app de carpintería:\n' + t); }
       case 'exportBackup': {
+        if (window.__noDownload) { ui.modal = { type: 'text', title: 'Copia de seguridad: guarda este texto en un lugar seguro', text: JSON.stringify(DB) }; return render(); }
         const blob = new Blob([JSON.stringify(DB)], { type: 'application/json' });
         const a2 = document.createElement('a'); a2.href = URL.createObjectURL(blob); a2.download = 'carpinteria-copia.json'; document.body.appendChild(a2); a2.click(); a2.remove(); return;
       }
@@ -677,7 +699,7 @@
     act(el.dataset.act, el);
   });
 
-  window.addEventListener('hashchange', render);
+  window.addEventListener('hashchange', () => { if (normHash(location.hash) === cur) return; cur = normHash(location.hash); render(); });
   window.addEventListener('resize', () => { if (viewer) viewer.draw(); });
   render();
 

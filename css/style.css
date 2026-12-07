@@ -124,3 +124,6 @@ main { max-width: 760px; margin: 0 auto; padding: 12px; display: flex; flex-dire
   .mat:first-of-type { break-before: auto; }
   .hwrow .inp { border: 0; }
 }
+
+.ta { width: 100%; font: inherit; font-size: .95rem; border: 2px solid var(--line); border-radius: 12px; padding: 10px; background: #fff; color: var(--ink); resize: vertical; }
+a.btn { text-decoration: none; }
