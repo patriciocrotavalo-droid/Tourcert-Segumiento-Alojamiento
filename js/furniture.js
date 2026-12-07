@@ -11,7 +11,7 @@
   const SLIDES = [250, 300, 350, 400, 450, 500, 550, 600];
 
   const TYPES = {
-    closet:      { name: 'Closet / Ropero',   icon: '🚪', kind: 'modulo' },
+    closet:      { name: 'Closet / Ropero',   icon: '🧥', kind: 'modulo' },
     cajonera:    { name: 'Cajonera',          icon: '🗄️', kind: 'modulo' },
     cocina_bajo: { name: 'Cocina · mueble bajo', icon: '🍳', kind: 'modulo' },
     cocina_alto: { name: 'Cocina · mueble alto', icon: '🥣', kind: 'modulo' },
@@ -19,6 +19,8 @@
     mesa_noche:  { name: 'Mesa de noche',     icon: '🛏️', kind: 'modulo' },
     mueble_tv:   { name: 'Mueble de TV',      icon: '📺', kind: 'modulo' },
     escritorio:  { name: 'Escritorio',        icon: '🖥️', kind: 'escritorio' },
+    puerta:      { name: 'Puerta de MDF',     icon: '🚪', kind: 'puerta' },
+    piso:        { name: 'Piso (por m²)',     icon: '🟫', kind: 'piso' },
   };
 
   let uid = 0;
@@ -59,6 +61,14 @@
       params: { W: 1200, H: 750, D: 600, T: 18, skirt: 150, shelf: 0 },
       cols: [],
     },
+    puerta: {
+      params: { W: 900, H: 2100, T: 18, n: 1, double: 0 },
+      cols: [],
+    },
+    piso: {
+      params: { W: 4000, D: 3000, waste: 8, price: 0 },
+      cols: [],
+    },
   };
 
   function defaultItem(type) {
@@ -68,10 +78,12 @@
       params: Object.assign({}, pr.params),
       cols: pr.cols.map(c => Object.assign({}, c)),
       ov: {},   // piezas editadas a mano: { clave: {l,a,qty} }
+      area: null, incl: true, labor: 0, finish: 0,
     };
   }
 
   const r1 = (n) => Math.round(n * 10) / 10;
+  const hingeFor = (hd) => (hd <= 900 ? 2 : hd <= 1600 ? 3 : hd <= 2000 ? 4 : 5);
 
   /* ---------- generador de módulos (closet, cajonera, cocina...) ---------- */
   function genModulo(item) {
@@ -115,7 +127,6 @@
     if (bt > 0) box(0, P, 0, W, H - P, bt, 'back');
 
     let x = T;
-    const hingeFor = (hd) => (hd <= 900 ? 2 : hd <= 1600 ? 3 : hd <= 2000 ? 4 : 5);
 
     item.cols.forEach((c, ci) => {
       const wi = widths[ci];
@@ -213,10 +224,36 @@
     return { pieces, boxes, hw, warn, dims: { W, H, D } };
   }
 
+  /* ---------- puerta de MDF ---------- */
+  function genPuerta(item) {
+    const p = item.params, n = Math.max(1, p.n | 0);
+    const pieces = [{ key: 'hoja', name: 'Hoja de puerta' + (p.double ? ' (2 capas pegadas)' : ''), t: p.T, l: p.H, a: p.W, qty: n * (p.double ? 2 : 1), eL: 2, eA: 2, visible: true }];
+    const hw = [
+      { id: 'hinge', name: 'Bisagras', qty: n * hingeFor(p.H) },
+      { id: 'handle', name: 'Manija o cerradura', qty: n },
+    ];
+    const warn = [];
+    if (p.W > 1000) warn.push('La hoja mide más de 1 m de ancho: puede torcerse. Considera 2 hojas.');
+    return { pieces, boxes: [{ x: 0, y: 0, z: 0, w: p.W, h: p.H, d: p.T * (p.double ? 2 : 1), kind: 'body' }], hw, warn, dims: { W: p.W, H: p.H, D: 300 }, extra: [] };
+  }
+
+  /* ---------- piso (se vende por m²) ---------- */
+  function genPiso(item) {
+    const p = item.params, area = (p.W * p.D) / 1e6, need = area * (1 + (p.waste || 0) / 100);
+    return {
+      pieces: [], hw: [], warn: [],
+      boxes: [{ x: 0, y: 0, z: 0, w: p.W, h: 25, d: p.D, kind: 'shelf' }],
+      dims: { W: p.W, H: Math.max(200, p.D / 6), D: p.D },
+      extra: [{ name: 'Piso (' + r1(area) + ' m² + ' + (p.waste || 0) + '% de desperdicio)', qty: Math.ceil(need * 100) / 100, unit: 'm²', unitPrice: p.price || 0 }],
+      area, need,
+    };
+  }
+
   /** Devuelve piezas (con ediciones aplicadas), cajas 3D, herrajes y avisos. */
   function generate(item) {
     const kind = TYPES[item.type].kind;
-    const g = kind === 'escritorio' ? genEscritorio(item) : genModulo(item);
+    const g = kind === 'escritorio' ? genEscritorio(item) : kind === 'puerta' ? genPuerta(item) : kind === 'piso' ? genPiso(item) : genModulo(item);
+    if (!g.extra) g.extra = [];
     g.pieces.forEach(pc => {
       const o = item.ov && item.ov[pc.key];
       pc.orig = { l: pc.l, a: pc.a, qty: pc.qty };

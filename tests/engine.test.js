@@ -6,7 +6,8 @@ const { Packer, Furniture } = globalThis;
 for (const t of Object.keys(Furniture.TYPES)) {
   const it = Furniture.defaultItem(t);
   const g = Furniture.generate(it);
-  assert(g.pieces.length > 0, t + ' sin piezas');
+  assert(g.pieces.length > 0 || t === 'piso', t + ' sin piezas');
+  if (t === 'piso') assert(g.extra.length === 1 && g.extra[0].qty > 12, 'piso sin m2');
   g.pieces.forEach(p => { assert(p.l > 0 && p.a > 0 && p.qty > 0, t + ' pieza inválida ' + p.key); });
   assert(g.boxes.length > 0, t + ' sin cajas 3D');
   console.log(t.padEnd(12), 'piezas', g.pieces.reduce((a, p) => a + p.qty, 0), 'avisos', g.warn.length);

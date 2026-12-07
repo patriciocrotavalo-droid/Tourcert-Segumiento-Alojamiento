@@ -1,19 +1,20 @@
-# Carpintería · Diseño y cortes de MDF
+# Kafe · Muebles & Pisos
 
-App web (celular primero, funciona sin internet) para carpintería a medida:
+App web (celular primero, funciona sin internet) para carpintería a medida.
 
-- Muebles paramétricos: closet, cajonera, cocina (bajo/alto), librero, mesa de noche, mueble de TV, escritorio.
-  Cada cuerpo (columna) lleva repisas, cajones, puertas y barra; todas las medidas se editan en cm.
-- Optimizador de cortes (guillotina) por grosor de MDF, con grosor de sierra, refilado y veta.
+- **Obras** (carpetas por cliente) con estado de color, **áreas** de color (cocina, dormitorio, pisos…) y dentro de ellas muebles, puertas y pisos.
+- Muebles paramétricos: closet, cajonera, cocina bajo/alto, librero, mesa de noche, mueble de TV, escritorio, puertas de MDF y pisos por m².
+- Optimizador de cortes (guillotina) por grosor de MDF, con sierra, refilado y veta; piezas coloreadas por área.
 - Vista 3D que se gira con el dedo.
-- Lista de cortes, tapacanto, herrajes y presupuesto; envío por WhatsApp e impresión/PDF.
-- Los trabajos se guardan en el teléfono (con copia de seguridad en archivo).
+- **Cotización**: proforma para el cliente (por rubros, con anticipo y condiciones) y proforma interna (costos, utilidad, costos solo internos). Envío por WhatsApp al cliente, impresión/PDF.
+- **Mi negocio**: nombre, eslogan, teléfono, logo propio y valores por defecto.
 
 ## Usar
-Abrir `index.html` (o publicar la carpeta en cualquier hosting estático, p. ej. GitHub Pages) y "Agregar a pantalla de inicio".
+Publicar la carpeta en un hosting estático (p. ej. GitHub Pages) y "Agregar a pantalla de inicio". `dist/index.html` es la misma app en un solo archivo.
 
 ## Pruebas
 ```
-node tests/engine.test.js      # motor de piezas y cortes
-node tests/ui.test.js          # interfaz en móvil (requiere playwright)
+node tests/engine.test.js
+node tests/ui.test.js     # requiere playwright
+node tools/build-single.js
 ```

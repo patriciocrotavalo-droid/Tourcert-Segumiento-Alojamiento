@@ -1,5 +1,5 @@
 /* Funciona sin internet: guarda los archivos de la app en el teléfono. */
-const CACHE = 'carpinteria-v1';
+const CACHE = 'kafe-v2';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/packer.js', 'js/furniture.js', 'js/render3d.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
